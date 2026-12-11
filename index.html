@@ -1,0 +1,40 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>김부이 PC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Malgun Gothic",sans-serif;background:#f3f4f6;height:100vh;display:flex;flex-direction:column}
+header{background:#1f2937;color:#fff;padding:12px 16px;font-weight:bold;display:flex;justify-content:space-between}
+#st{font-weight:normal;font-size:12px;opacity:.8}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:75%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
+.me{align-self:flex-end;background:#2563eb;color:#fff}.bot{align-self:flex-start;background:#fff;border:1px solid #e5e7eb}
+.t{font-size:11px;opacity:.6;margin-top:4px}
+form{display:flex;gap:8px;padding:12px;background:#fff;border-top:1px solid #e5e7eb}
+textarea{flex:1;resize:none;height:64px;padding:8px;font:inherit;border:1px solid #d1d5db;border-radius:8px}
+button{padding:0 20px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;cursor:pointer}
+#setup{margin:auto;padding:24px;background:#fff;border-radius:12px;max-width:380px}
+#setup input{width:100%;padding:8px;margin:12px 0;font:inherit;border:1px solid #d1d5db;border-radius:8px}
+</style></head><body>
+<header><span>김부이 PC</span><span id="st">연결 중…</span></header>
+<div id="setup" style="display:none"><b>연결 코드를 입력해 줘</b><br><small>김부이가 알려 준 코드(kbuy-로 시작)</small><input id="code" placeholder="kbuy-..."><button id="ok" style="height:36px">저장</button></div>
+<div id="log"></div>
+<form id="f"><textarea id="i" placeholder="김부이에게 요청 (Ctrl+Enter 전송)"></textarea><button>보내기</button></form>
+<script>
+const log=document.getElementById("log"),st=document.getElementById("st"),inp=document.getElementById("i"),setup=document.getElementById("setup");
+let T=localStorage.getItem("kb_code")||"";
+if(!T){setup.style.display="block";log.style.display="none";document.getElementById("f").style.display="none";
+ document.getElementById("ok").onclick=()=>{const v=document.getElementById("code").value.trim();if(/^kbuy-[0-9a-f]{24}$/.test(v)){localStorage.setItem("kb_code",v);location.reload()}else{document.getElementById("code").value="";document.getElementById("code").placeholder="코드가 맞지 않아"}}}
+else{
+const IN="https://ntfy.sh/"+T+"-in",OUT="https://ntfy.sh/"+T+"-out";
+let H=JSON.parse(localStorage.getItem("kb_h")||"[]"),seen=new Set(JSON.parse(localStorage.getItem("kb_s")||"[]")),since=localStorage.getItem("kb_since")||"12h";
+function save(){localStorage.setItem("kb_h",JSON.stringify(H.slice(-300)));localStorage.setItem("kb_s",JSON.stringify([...seen].slice(-500)));localStorage.setItem("kb_since",since)}
+function add(who,text,ts){const d=document.createElement("div");d.className="m "+who;d.textContent=text;const t=document.createElement("div");t.className="t";t.textContent=new Date(ts).toLocaleString("ko-KR");d.appendChild(t);log.appendChild(d);log.scrollTop=log.scrollHeight}
+H.forEach(m=>add(m.w,m.x,m.t));
+document.getElementById("f").onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value="";const t=Date.now();H.push({w:"me",x,t});add("me",x,t);save();
+ try{await fetch(IN,{method:"POST",body:x,headers:{Title:"pc"}});st.textContent="전송됨"}catch(err){st.textContent="전송 실패: 인터넷 확인"}};
+inp.addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter")document.getElementById("f").requestSubmit()});
+async function poll(){try{const r=await fetch(OUT+"/json?poll=1&since="+since);const L=(await r.text()).split("\n").filter(Boolean).map(JSON.parse).filter(o=>o.event==="message");
+ for(const o of L){since=o.id;if(seen.has(o.id))continue;seen.add(o.id);if((o.title||"").startsWith("ack:")){st.textContent="처리 중…";continue}const t=o.time*1000;H.push({w:"bot",x:o.message,t});add("bot",o.message,t);document.title="김부이 PC ●"}
+ save();st.textContent="연결됨 · "+new Date().toLocaleTimeString("ko-KR")}catch(err){st.textContent="연결 끊김, 다시 시도 중"}}
+window.addEventListener("focus",()=>{document.title="김부이 PC"});
+poll();setInterval(poll,5000);
+}
+</script></body></html>
