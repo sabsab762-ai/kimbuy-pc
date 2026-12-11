@@ -1,0 +1,25 @@
+{
+  "name": "kimbuy-pc",
+  "version": "1.0.0",
+  "description": "김부이 PC",
+  "author": "kimbuy",
+  "main": "main.js",
+  "scripts": {
+    "build": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.kimbuy.pc",
+    "productName": "KimBuyPC",
+    "win": {
+      "target": "portable"
+    },
+    "files": [
+      "main.js",
+      "index.html"
+    ]
+  }
+}
