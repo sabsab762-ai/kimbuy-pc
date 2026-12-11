@@ -23,17 +23,17 @@ let T=localStorage.getItem("kb_code")||"";
 if(!T){setup.style.display="block";log.style.display="none";document.getElementById("f").style.display="none";
  document.getElementById("ok").onclick=()=>{const v=document.getElementById("code").value.trim();if(/^kbuy-[0-9a-f]{24}$/.test(v)){localStorage.setItem("kb_code",v);location.reload()}else{document.getElementById("code").value="";document.getElementById("code").placeholder="코드가 맞지 않아"}}}
 else{
-const IN="https://ntfy.sh/"+T+"-in",OUT="https://ntfy.sh/"+T+"-out";
-let H=JSON.parse(localStorage.getItem("kb_h")||"[]"),seen=new Set(JSON.parse(localStorage.getItem("kb_s")||"[]")),since=localStorage.getItem("kb_since")||"12h";
-function save(){localStorage.setItem("kb_h",JSON.stringify(H.slice(-300)));localStorage.setItem("kb_s",JSON.stringify([...seen].slice(-500)));localStorage.setItem("kb_since",since)}
+const HOSTS=["https://ntfy.sh/","https://ntfy.envs.net/"],IN=HOSTS[0]+T+"-in";
+let H=JSON.parse(localStorage.getItem("kb_h")||"[]"),seen=new Set(JSON.parse(localStorage.getItem("kb_s")||"[]")),since=JSON.parse(localStorage.getItem("kb_since2")||'{"0":"12h","1":"12h"}');
+function save(){localStorage.setItem("kb_h",JSON.stringify(H.slice(-300)));localStorage.setItem("kb_s",JSON.stringify([...seen].slice(-500)));localStorage.setItem("kb_since2",JSON.stringify(since))}
 function add(who,text,ts){const d=document.createElement("div");d.className="m "+who;d.textContent=text;const t=document.createElement("div");t.className="t";t.textContent=new Date(ts).toLocaleString("ko-KR");d.appendChild(t);log.appendChild(d);log.scrollTop=log.scrollHeight}
 H.forEach(m=>add(m.w,m.x,m.t));
 document.getElementById("f").onsubmit=async e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;inp.value="";const t=Date.now();H.push({w:"me",x,t});add("me",x,t);save();
- try{await fetch(IN,{method:"POST",body:x,headers:{Title:"pc"}});st.textContent="전송됨"}catch(err){st.textContent="전송 실패: 인터넷 확인"}};
+ try{let r=await fetch(IN,{method:"POST",body:x,headers:{Title:"pc"}});if(!r.ok){r=await fetch(HOSTS[1]+T+"-in",{method:"POST",body:x,headers:{Title:"pc"}})}st.textContent=r.ok?"전송됨":"전송 실패"}catch(err){st.textContent="전송 실패: 인터넷 확인"}};
 inp.addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter")document.getElementById("f").requestSubmit()});
-async function poll(){try{const r=await fetch(OUT+"/json?poll=1&since="+since);const L=(await r.text()).split("\n").filter(Boolean).map(JSON.parse).filter(o=>o.event==="message");
- for(const o of L){since=o.id;if(seen.has(o.id))continue;seen.add(o.id);if((o.title||"").startsWith("ack:")){st.textContent="처리 중…";continue}const t=o.time*1000;H.push({w:"bot",x:o.message,t});add("bot",o.message,t);document.title="김부이 PC ●"}
- save();st.textContent="연결됨 · "+new Date().toLocaleTimeString("ko-KR")}catch(err){st.textContent="연결 끊김, 다시 시도 중"}}
+async function poll(){let okAny=false;for(let k=0;k<HOSTS.length;k++){try{const r=await fetch(HOSTS[k]+T+"-out/json?poll=1&since="+since[k]);if(!r.ok)continue;okAny=true;const L=(await r.text()).split("\n").filter(Boolean).map(JSON.parse).filter(o=>o.event==="message");
+ for(const o of L){since[k]=o.id;const key=k+":"+o.id;if(seen.has(key))continue;seen.add(key);if((o.title||"").startsWith("ack:")){st.textContent="처리 중…";continue}const t=o.time*1000;H.push({w:"bot",x:o.message,t});add("bot",o.message,t);document.title="김부이 PC ●"}}catch(err){}}
+ save();st.textContent=okAny?"연결됨 · "+new Date().toLocaleTimeString("ko-KR"):"연결 끊김, 다시 시도 중"}
 window.addEventListener("focus",()=>{document.title="김부이 PC"});
 poll();setInterval(poll,5000);
 }
